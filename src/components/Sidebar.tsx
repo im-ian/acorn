@@ -49,7 +49,6 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
   closestCenter,
   useDroppable,
   useSensor,
@@ -58,6 +57,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import { HeldPointerSensor } from "../lib/heldPointerSensor";
 import {
   SortableContext,
   arrayMove,
@@ -602,7 +602,7 @@ export function Sidebar() {
     return null;
   }, [allWorkspaceGroups, pendingRemoveProjectFolderId]);
   const sensors = useSensors(
-    useSensor(PointerSensor, {
+    useSensor(HeldPointerSensor, {
       // 5px movement avoids hijacking clicks on the project header / session row.
       activationConstraint: { distance: 5 },
     }),
