@@ -77,7 +77,7 @@ import {
   startNotificationClickHandler,
   startSessionNotificationWatcher,
 } from "./lib/notifications";
-import { findFocusedSessionId } from "./lib/focus";
+import { findFocusedSessionId, findFocusTarget } from "./lib/focus";
 import { isSessionTabId } from "./lib/workspaceTabs";
 import { flushAllScrollbacks } from "./lib/scrollback-coordinator";
 import { retainRememberedTerminalScrollbacks } from "./lib/terminalScrollbackHandoff";
@@ -277,15 +277,7 @@ function focusPanel(id: "sidebar" | "main" | "right") {
   const panel = document.querySelector(
     `[data-testid="${id}"][data-panel]`,
   ) as HTMLElement | null;
-  if (!panel) return;
-  // For the main pane, prefer xterm's hidden textarea so keystrokes route
-  // straight to the active terminal instead of the first toolbar button.
-  const target =
-    (panel.querySelector(
-      ".xterm-helper-textarea",
-    ) as HTMLElement | null) ??
-    (panel.querySelector(FOCUSABLE_SELECTOR) as HTMLElement | null);
-  target?.focus();
+  findFocusTarget(panel, FOCUSABLE_SELECTOR)?.focus();
 }
 
 function updateUiScalePercent(delta: number) {
@@ -303,10 +295,7 @@ function focusPaneTerminal(paneId: string) {
   const pane = document.querySelector(
     `[data-pane-body="${escaped}"]`,
   ) as HTMLElement | null;
-  const target =
-    (pane?.querySelector(".xterm-helper-textarea") as HTMLElement | null) ??
-    (pane?.querySelector(FOCUSABLE_SELECTOR) as HTMLElement | null);
-  target?.focus();
+  findFocusTarget(pane, FOCUSABLE_SELECTOR)?.focus();
 }
 
 function focusKanbanSessionCard(sessionId: string) {
