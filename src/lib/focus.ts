@@ -14,3 +14,21 @@ export function findFocusedSessionId(): string | null {
   const slot = focused?.closest<HTMLElement>("[data-acorn-terminal-slot]");
   return slot?.dataset.acornTerminalSlot ?? null;
 }
+
+/**
+ * First element under `root` that can take keyboard focus, preferring a
+ * terminal's helper textarea so keystrokes reach the shell instead of the
+ * first toolbar button. A background tab's terminal stays parked inside its
+ * pane body, hidden and unfocusable, so anything in a parked slot is skipped.
+ */
+export function findFocusTarget(
+  root: HTMLElement | null,
+  fallbackSelector: string,
+): HTMLElement | null {
+  if (!root) return null;
+  const first = (selector: string) =>
+    Array.from(root.querySelectorAll<HTMLElement>(selector)).find(
+      (el) => !el.closest("[data-acorn-terminal-parked]"),
+    ) ?? null;
+  return first(".xterm-helper-textarea") ?? first(fallbackSelector);
+}
