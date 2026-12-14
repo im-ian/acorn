@@ -4884,14 +4884,20 @@ export function Terminal({
 
   useEffect(() => {
     const term = termRef.current;
-    if (!term) return;
+    // xterm re-injects a terminal's stylesheets on every option write, which
+    // makes the browser restyle the whole document. A hidden terminal shows
+    // no cursor, so its option waits until the terminal is on screen; a tab
+    // switch inside one pane then writes nothing at all.
+    if (!term || !isActive || term.options.cursorBlink === isFocusedPane) {
+      return;
+    }
     term.options.cursorBlink = isFocusedPane;
     try {
       term.refresh(0, term.rows - 1);
     } catch {
       // ignore
     }
-  }, [isFocusedPane]);
+  }, [isActive, isFocusedPane]);
 
   // Steal keyboard focus for newly created sessions so the user can type
   // immediately after Cmd+T (or any other creation path). Store dispatches
