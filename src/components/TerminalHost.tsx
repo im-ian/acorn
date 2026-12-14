@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { resolveSessionAgentProvider } from "../lib/agentProvider";
 import { api } from "../lib/api";
 import { useSettings } from "../lib/settings";
-import { getTerminalLimbo } from "../lib/terminalLimbo";
+import { getTerminalLimbo, setTerminalSlotParked } from "../lib/terminalLimbo";
 import { isSessionInFocusedPane } from "../lib/multiInput";
 import { findProjectFolderById } from "../lib/projectFolders";
 import { markTerminalDetaching } from "../lib/terminalDetach";
@@ -20,10 +20,11 @@ import { Terminal } from "./Terminal";
  * the same time.
  *
  * Each terminal is portaled into a per-session "target div" that we
- * `appendChild`-move between pane bodies (when a pane is showing the
- * session) and a hidden limbo container (when nothing is showing it). The
- * div's identity stays the same throughout, so React's portal preserves
- * the Terminal subtree without ever remounting it.
+ * `appendChild`-move into the pane body, popover, or canvas card showing the
+ * session. A session nothing is showing is hidden where it sits when that is
+ * a pane body (a background tab), and otherwise moves to a hidden limbo
+ * container. The div's identity stays the same throughout, so React's portal
+ * preserves the Terminal subtree without ever remounting it.
  */
 export function TerminalHost() {
   const sessions = useAppStore((s) => s.sessions);
@@ -323,9 +324,9 @@ function PortaledTerminal({ session }: { session: Session }) {
     };
   }, []);
 
-  // Whenever the visible target changes, move our target div into that pane,
-  // popover body, or back to limbo. Keep looking briefly if the target has not
-  // landed in the DOM yet.
+  // Whenever the visible target changes, move our target div into that pane
+  // or popover body, park it where it is, or send it to limbo. Keep looking
+  // briefly if the target has not landed in the DOM yet.
   useLayoutEffect(() => {
     const target = targetRef.current;
     if (!target) return;
@@ -333,8 +334,17 @@ function PortaledTerminal({ session }: { session: Session }) {
     let attempts = 0;
     const move = () => {
       const dest = terminalDestinationForTargetKey(visibleTargetKey);
-      const nextParent = dest ?? getTerminalLimbo();
-      if (target.parentElement !== nextParent) nextParent.appendChild(target);
+      // A background tab keeps its place in a live pane body: only a slot
+      // that has to change parents pays for the reparent.
+      const parkInPlace =
+        visibleTargetKey === null &&
+        target.isConnected &&
+        target.parentElement?.hasAttribute("data-pane-body") === true;
+      if (!parkInPlace) {
+        const nextParent = dest ?? getTerminalLimbo();
+        if (target.parentElement !== nextParent) nextParent.appendChild(target);
+      }
+      setTerminalSlotParked(target, parkInPlace);
       if (
         dest === null &&
         terminalTargetNeedsDomRetry(visibleTargetKey) &&

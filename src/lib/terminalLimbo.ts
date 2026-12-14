@@ -30,13 +30,44 @@ export function getTerminalLimbo(): HTMLDivElement {
 }
 
 /**
- * True while `el` is parked in the off-screen limbo host. The limbo box is a
- * fixed 800x600, so fitting a terminal there resizes it (and SIGWINCHes the
- * PTY) to a geometry the user never sees; a live TUI redraws at that size and
- * xterm reflows the buffer again on the way back, shredding the frame.
+ * Hides a terminal slot where it sits, or reveals it again.
+ *
+ * xterm keeps each terminal's stylesheets inside its own element, so
+ * reparenting a slot removes and re-adds them and the browser restyles the
+ * whole document. A background tab therefore stays in its pane body. It is
+ * shifted off-screen the way limbo is, which keeps its layout box for
+ * measurement and lets visibility observers see it leave and return, and
+ * `visibility: hidden` keeps it out of the focus order.
  */
-export function isParkedInTerminalLimbo(el: Element | null): boolean {
-  return Boolean(el?.closest("[data-acorn-terminal-limbo]"));
+export function setTerminalSlotParked(slot: HTMLElement, parked: boolean): void {
+  if (parked) {
+    // Hiding an element does not blur it in every engine, and a hidden
+    // terminal that kept the keyboard would take typing nobody can see.
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && slot.contains(active)) active.blur();
+    slot.dataset.acornTerminalParked = "true";
+    slot.style.visibility = "hidden";
+    slot.style.transform = "translateX(-99999px)";
+  } else {
+    delete slot.dataset.acornTerminalParked;
+    slot.style.visibility = "";
+    slot.style.transform = "";
+  }
+}
+
+/**
+ * True while `el` is hidden: in the off-screen limbo host, or parked in its
+ * pane body. The limbo box is a fixed 800x600, so fitting a terminal there
+ * resizes it (and SIGWINCHes the PTY) to a geometry the user never sees; a
+ * live TUI redraws at that size and xterm reflows the buffer again on the way
+ * back, shredding the frame. A slot parked in its pane follows the pane's
+ * size, and fitting it there would SIGWINCH every background tab on each
+ * pane resize.
+ */
+export function isTerminalParked(el: Element | null): boolean {
+  return Boolean(
+    el?.closest("[data-acorn-terminal-limbo], [data-acorn-terminal-parked]"),
+  );
 }
 
 /**
@@ -58,15 +89,16 @@ export function terminalElementHasLayoutBox(el: Element | null): boolean {
  * Whether FitAddon may measure this container and resize the PTY.
  *
  * A 0px parent becomes a 2×1 terminal, which SIGWINCHes the PTY and reflows
- * the scrollback. Limbo is the opposite: a real 800×600 box, measured once
- * before the terminal has ever been fitted on screen, then held.
+ * the scrollback. A parked slot is the opposite: a real box that is not the
+ * one on screen, measured once before the terminal has ever been fitted on
+ * screen, then held.
  */
 export function shouldFitTerminal(input: {
-  parkedInLimbo: boolean;
+  parked: boolean;
   hasLayoutBox: boolean;
   fittedOnScreen: boolean;
 }): boolean {
   if (!input.hasLayoutBox) return false;
-  if (input.parkedInLimbo && input.fittedOnScreen) return false;
+  if (input.parked && input.fittedOnScreen) return false;
   return true;
 }
