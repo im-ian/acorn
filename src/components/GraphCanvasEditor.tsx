@@ -7,10 +7,10 @@ import {
   PanOnScrollMode,
   Position,
   ReactFlow,
-  applyNodeChanges,
   useUpdateNodeInternals,
   type Connection,
   type Node,
+  type NodeChangeset,
   type NodeProps,
   type ReactFlowInstance,
   type Viewport,
@@ -873,18 +873,17 @@ export function GraphCanvasEditor({
     };
   }, [ensureGraphIsVisible]);
 
-  const handleNodesChange = useCallback(
-    (changes: Parameters<typeof applyNodeChanges<GraphFlowNode>>[0]) => {
-      const lockedIds = new Set(
-        latestValueRef.current.canvas.locked_node_ids ?? [],
-      );
-      const allowedChanges = changes.filter(
-        (change) => change.type !== "position" || !lockedIds.has(change.id),
-      );
-      setFlowNodes((current) => applyNodeChanges(allowedChanges, current));
-    },
-    [],
-  );
+  const handleNodesChange = useCallback((changes: NodeChangeset<GraphFlowNode>) => {
+    const lockedIds = new Set(
+      latestValueRef.current.canvas.locked_node_ids ?? [],
+    );
+    if (lockedIds.size > 0) {
+      for (const change of changes.getByType("position")) {
+        if (lockedIds.has(change.id)) changes.remove(change);
+      }
+    }
+    setFlowNodes((current) => changes.applyTo(current));
+  }, []);
 
   const edges = useMemo<GraphFlowEdge[]>(
     () =>
