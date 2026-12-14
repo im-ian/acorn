@@ -333,6 +333,74 @@ describe("TerminalHost", () => {
     ]);
   });
 
+  it("parks a background tab in its pane body instead of reparenting it", async () => {
+    installWorkspaceSessions(["first", "second"]);
+    const paneBody = document.createElement("div");
+    paneBody.dataset.paneBody = "root";
+    document.body.appendChild(paneBody);
+    const slot = (id: string) =>
+      document.querySelector<HTMLElement>(`[data-acorn-terminal-slot="${id}"]`);
+
+    render();
+    await flushEffects();
+    const first = slot("first");
+    expect(first?.parentElement).toBe(paneBody);
+    expect(first?.dataset.acornTerminalParked).toBeUndefined();
+
+    const append = vi.spyOn(paneBody, "appendChild");
+    await focusSession("second");
+    await flushEffects();
+
+    expect(first?.parentElement).toBe(paneBody);
+    expect(first?.dataset.acornTerminalParked).toBe("true");
+    expect(first?.style.visibility).toBe("hidden");
+    expect(slot("second")?.parentElement).toBe(paneBody);
+    expect(slot("second")?.dataset.acornTerminalParked).toBeUndefined();
+
+    append.mockClear();
+    await focusSession("first");
+    await flushEffects();
+
+    expect(append).not.toHaveBeenCalled();
+    expect(first?.dataset.acornTerminalParked).toBeUndefined();
+    expect(first?.style.visibility).toBe("");
+    expect(slot("second")?.parentElement).toBe(paneBody);
+    expect(slot("second")?.dataset.acornTerminalParked).toBe("true");
+    expect(terminalRows()).toEqual([
+      { id: "first", active: true },
+      { id: "second", active: false },
+    ]);
+    expect(
+      document.querySelector("[data-acorn-terminal-limbo]")?.childElementCount ??
+        0,
+    ).toBe(0);
+
+    paneBody.remove();
+  });
+
+  it("sends a background tab to limbo when its pane body left the document", async () => {
+    installWorkspaceSessions(["first", "second"]);
+    const paneBody = document.createElement("div");
+    paneBody.dataset.paneBody = "root";
+    document.body.appendChild(paneBody);
+
+    render();
+    await flushEffects();
+    const first = document.querySelector<HTMLElement>(
+      '[data-acorn-terminal-slot="first"]',
+    );
+    expect(first?.parentElement).toBe(paneBody);
+
+    paneBody.remove();
+    await focusSession("second");
+    await flushEffects();
+
+    expect(
+      first?.parentElement?.hasAttribute("data-acorn-terminal-limbo"),
+    ).toBe(true);
+    expect(first?.dataset.acornTerminalParked).toBeUndefined();
+  });
+
   it("moves a popover terminal into the popover body without changing pane selection", async () => {
     installWorkspaceSessions(["first", "second"]);
     const popoverBody = document.createElement("div");

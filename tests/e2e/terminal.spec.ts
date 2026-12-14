@@ -665,16 +665,18 @@ async function gotoWithAccent(page: Page): Promise<void> {
   });
 }
 
+// A background tab's terminal stays in the pane body, hidden, so the active
+// terminal is the visible one rather than the first one.
 function makePillCursorAssertion(
   page: Page,
 ): (focus?: boolean) => Promise<void> {
-  const terminal = page.locator("[data-pane-body] .acorn-terminal").first();
+  const terminal = page.locator("[data-pane-body] .acorn-terminal:visible").first();
   const activeCursor = page
-    .locator("[data-pane-body] .acorn-terminal .xterm-cursor")
+    .locator("[data-pane-body] .acorn-terminal:visible .xterm-cursor")
     .first();
   return async (focus = true) => {
     const textarea = page
-      .locator("[data-pane-body] .xterm-helper-textarea")
+      .locator("[data-pane-body] .acorn-terminal:visible .xterm-helper-textarea")
       .first();
     await textarea.waitFor({ state: "attached" });
     if (focus) await textarea.focus();
@@ -720,7 +722,7 @@ function makePillCursorAssertion(
 }
 
 async function expectOutlineCursor(page: Page): Promise<void> {
-  const terminal = page.locator("[data-pane-body] .acorn-terminal").first();
+  const terminal = page.locator("[data-pane-body] .acorn-terminal:visible").first();
   const textarea = terminal.locator(".xterm-helper-textarea");
   const cursor = terminal.locator(".xterm-cursor").first();
   await textarea.focus();
@@ -1022,7 +1024,7 @@ test.describe("terminal: spawn", () => {
     await expect(modal).toHaveCount(0);
 
     const activeTerminal = page
-      .locator("[data-pane-body] .acorn-terminal")
+      .locator("[data-pane-body] .acorn-terminal:visible")
       .first();
     const activeCursor = activeTerminal.locator(".xterm-cursor").first();
     await activeTerminal.locator(".xterm-helper-textarea").focus();
@@ -1115,7 +1117,7 @@ test.describe("terminal: spawn", () => {
         "prompt ",
       );
 
-      const terminal = page.locator("[data-pane-body] .acorn-terminal").first();
+      const terminal = page.locator("[data-pane-body] .acorn-terminal:visible").first();
       const textarea = terminal.locator(".xterm-helper-textarea");
       const cursor = terminal.locator(".xterm-cursor").first();
       await textarea.focus();
@@ -1188,7 +1190,7 @@ test.describe("terminal: spawn", () => {
         "\x1b[38;2;210;211;212;48;2;50;53;56mX       \x1b[8D",
       );
 
-      const terminal = page.locator("[data-pane-body] .acorn-terminal").first();
+      const terminal = page.locator("[data-pane-body] .acorn-terminal:visible").first();
       const cursor = terminal.locator(".xterm-cursor").first();
       await terminal.locator(".xterm-helper-textarea").focus();
       await expect(cursor).toBeAttached();
@@ -1259,7 +1261,7 @@ test.describe("terminal: spawn", () => {
       1,
     );
 
-    let terminal = page.locator("[data-pane-body] .acorn-terminal").first();
+    let terminal = page.locator("[data-pane-body] .acorn-terminal:visible").first();
     let cursor = terminal.locator(".xterm-cursor").first();
     await expect(terminal).toHaveAttribute(
       "data-acorn-cursor-application-override",
@@ -1290,7 +1292,7 @@ test.describe("terminal: spawn", () => {
     await page
       .getByRole("button", { name: /^alpha main · Ready$/ })
       .click();
-    terminal = page.locator("[data-pane-body] .acorn-terminal").first();
+    terminal = page.locator("[data-pane-body] .acorn-terminal:visible").first();
     cursor = terminal.locator(".xterm-cursor").first();
     await terminal.locator(".xterm-helper-textarea").focus();
     await expect(terminal).toHaveAttribute(

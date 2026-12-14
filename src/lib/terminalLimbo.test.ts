@@ -1,18 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
   getTerminalLimbo,
-  isParkedInTerminalLimbo,
+  isTerminalParked,
+  setTerminalSlotParked,
   shouldFitTerminal,
   terminalElementHasLayoutBox,
 } from "./terminalLimbo";
 
-describe("isParkedInTerminalLimbo", () => {
+describe("isTerminalParked", () => {
   it("is true for a terminal container parked in limbo", () => {
     const slot = document.createElement("div");
     const container = document.createElement("div");
     slot.appendChild(container);
     getTerminalLimbo().appendChild(slot);
-    expect(isParkedInTerminalLimbo(container)).toBe(true);
+    expect(isTerminalParked(container)).toBe(true);
   });
 
   it("is false once the slot moves into a pane body", () => {
@@ -23,8 +24,51 @@ describe("isParkedInTerminalLimbo", () => {
     slot.appendChild(container);
     getTerminalLimbo().appendChild(slot);
     pane.appendChild(slot);
-    expect(isParkedInTerminalLimbo(container)).toBe(false);
-    expect(isParkedInTerminalLimbo(null)).toBe(false);
+    expect(isTerminalParked(container)).toBe(false);
+    expect(isTerminalParked(null)).toBe(false);
+  });
+
+  it("follows a slot parked inside its pane body", () => {
+    const pane = document.createElement("div");
+    document.body.appendChild(pane);
+    const slot = document.createElement("div");
+    const container = document.createElement("div");
+    slot.appendChild(container);
+    pane.appendChild(slot);
+
+    setTerminalSlotParked(slot, true);
+    expect(isTerminalParked(container)).toBe(true);
+    expect(slot.style.visibility).toBe("hidden");
+    expect(slot.style.transform).not.toBe("");
+
+    setTerminalSlotParked(slot, false);
+    expect(isTerminalParked(container)).toBe(false);
+    expect(slot.style.visibility).toBe("");
+    expect(slot.style.transform).toBe("");
+    pane.remove();
+  });
+
+  it("takes the keyboard away from a terminal it hides", () => {
+    const pane = document.createElement("div");
+    document.body.appendChild(pane);
+    const slot = document.createElement("div");
+    const textarea = document.createElement("textarea");
+    slot.appendChild(textarea);
+    pane.appendChild(slot);
+    const elsewhere = document.createElement("input");
+    document.body.appendChild(elsewhere);
+
+    textarea.focus();
+    expect(document.activeElement).toBe(textarea);
+    setTerminalSlotParked(slot, true);
+    expect(document.activeElement).not.toBe(textarea);
+
+    // Focus that lives outside the slot is none of its business.
+    elsewhere.focus();
+    setTerminalSlotParked(slot, true);
+    expect(document.activeElement).toBe(elsewhere);
+    pane.remove();
+    elsewhere.remove();
   });
 });
 
@@ -32,14 +76,14 @@ describe("shouldFitTerminal", () => {
   it("fits a visible box, including after the terminal has been on screen", () => {
     expect(
       shouldFitTerminal({
-        parkedInLimbo: false,
+        parked: false,
         hasLayoutBox: true,
         fittedOnScreen: false,
       }),
     ).toBe(true);
     expect(
       shouldFitTerminal({
-        parkedInLimbo: false,
+        parked: false,
         hasLayoutBox: true,
         fittedOnScreen: true,
       }),
@@ -49,14 +93,14 @@ describe("shouldFitTerminal", () => {
   it("measures limbo once, before any on-screen fit", () => {
     expect(
       shouldFitTerminal({
-        parkedInLimbo: true,
+        parked: true,
         hasLayoutBox: true,
         fittedOnScreen: false,
       }),
     ).toBe(true);
     expect(
       shouldFitTerminal({
-        parkedInLimbo: true,
+        parked: true,
         hasLayoutBox: true,
         fittedOnScreen: true,
       }),
@@ -66,14 +110,14 @@ describe("shouldFitTerminal", () => {
   it("never fits a container with no layout box", () => {
     expect(
       shouldFitTerminal({
-        parkedInLimbo: false,
+        parked: false,
         hasLayoutBox: false,
         fittedOnScreen: false,
       }),
     ).toBe(false);
     expect(
       shouldFitTerminal({
-        parkedInLimbo: false,
+        parked: false,
         hasLayoutBox: false,
         fittedOnScreen: true,
       }),
