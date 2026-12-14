@@ -19,9 +19,11 @@ pub fn is_descendant_or_same(root_pid: u32, candidate_pid: u32) -> bool {
     if root_pid == candidate_pid {
         return true;
     }
-    let mut system = System::new_with_specifics(
+    let Ok(mut system) = System::new_with_specifics(
         RefreshKind::nothing().with_processes(ProcessRefreshKind::nothing()),
-    );
+    ) else {
+        return false;
+    };
     system.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
     let root = Pid::from_u32(root_pid);
     let mut current = Pid::from_u32(candidate_pid);
@@ -48,7 +50,9 @@ pub fn pid_executable_name_matches(pid: u32, expected: &str) -> bool {
     if pid == 0 {
         return false;
     }
-    let system = System::new_all();
+    let Ok(system) = System::new_all() else {
+        return false;
+    };
     let Some(process) = system.process(Pid::from_u32(pid)) else {
         return false;
     };
@@ -73,7 +77,9 @@ pub fn pid_executable_path_matches(pid: u32, expected: &Path) -> bool {
     if pid == 0 || expected.as_os_str().is_empty() {
         return false;
     }
-    let system = System::new_all();
+    let Ok(system) = System::new_all() else {
+        return false;
+    };
     let Some(actual) = system
         .process(Pid::from_u32(pid))
         .and_then(|process| process.exe())

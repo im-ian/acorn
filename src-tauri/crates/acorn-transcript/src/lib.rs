@@ -555,7 +555,10 @@ fn scan_live_mappings(
         .with_cwd(UpdateKind::Always)
         .with_exe(UpdateKind::Always)
         .with_cmd(UpdateKind::Always);
-    let mut sys = System::new_with_specifics(RefreshKind::nothing().with_processes(refresh));
+    let Ok(mut sys) = System::new_with_specifics(RefreshKind::nothing().with_processes(refresh))
+    else {
+        return Ok(Vec::new());
+    };
     sys.refresh_processes_specifics(ProcessesToUpdate::All, true, refresh);
 
     let mut children: std::collections::HashMap<Pid, Vec<Pid>> = std::collections::HashMap::new();
