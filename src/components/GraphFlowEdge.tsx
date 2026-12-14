@@ -2,9 +2,12 @@ import {
   BaseEdge,
   EdgeLabelRenderer,
   getSmoothStepPath,
+  useInternalNode,
+  useOptionsStore,
   useReactFlow,
   type Edge,
   type EdgeProps,
+  type InternalNode,
 } from "@xyflow/react";
 import { X } from "lucide-react";
 import { cn } from "../lib/cn";
@@ -18,8 +21,30 @@ export type GraphFlowEdgeData = {
 
 export type GraphFlowEdge = Edge<GraphFlowEdgeData, "graphFlow">;
 
+// React Flow 13 paints every edge as its own SVG and lifts a selected edge
+// above the label portal. This is `getElevatedEdgeZIndex` from @xyflow/system:
+// the same z-index, later in the tree, keeps the disconnect button clickable
+// without covering nodes that sit above the edge.
+function edgeLabelZIndex(
+  selected: boolean | undefined,
+  elevateEdgesOnSelect: boolean,
+  zIndexMode: string,
+  sourceNode: InternalNode | undefined,
+  targetNode: InternalNode | undefined,
+): number {
+  if (zIndexMode === "manual") return 0;
+  const elevated = elevateEdgesOnSelect && selected ? 1000 : 0;
+  const nodeZ = (node: InternalNode | undefined) =>
+    node && (node.parentId || (elevateEdgesOnSelect && node.selected))
+      ? node.internals.z
+      : 0;
+  return elevated + Math.max(nodeZ(sourceNode), nodeZ(targetNode));
+}
+
 export function GraphFlowEdgeComponent({
   id,
+  source,
+  target,
   sourceX,
   sourceY,
   targetX,
@@ -32,6 +57,17 @@ export function GraphFlowEdgeComponent({
   data,
 }: EdgeProps<GraphFlowEdge>) {
   const { deleteElements } = useReactFlow();
+  const elevateEdgesOnSelect = useOptionsStore((s) => s.elevateEdgesOnSelect);
+  const zIndexMode = useOptionsStore((s) => s.zIndexMode);
+  const sourceNode = useInternalNode(source);
+  const targetNode = useInternalNode(target);
+  const labelZ = edgeLabelZIndex(
+    selected,
+    elevateEdgesOnSelect,
+    zIndexMode,
+    sourceNode,
+    targetNode,
+  );
   const [path, labelX, labelY] = getSmoothStepPath({
     sourceX,
     sourceY,
@@ -57,6 +93,7 @@ export function GraphFlowEdgeComponent({
             className="pointer-events-none absolute flex items-center gap-1"
             style={{
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+              zIndex: labelZ,
             }}
           >
             {data.label ? (
