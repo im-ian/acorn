@@ -5229,9 +5229,19 @@ pub fn get_memory_usage(state: State<'_, AppState>) -> MemoryUsage {
         .with_memory()
         .with_exe(UpdateKind::Always)
         .with_cmd(UpdateKind::Always);
-    let sys = guard.get_or_insert_with(|| {
-        System::new_with_specifics(RefreshKind::nothing().with_processes(refresh))
-    });
+    let sys = if let Some(sys) = guard.as_mut() {
+        sys
+    } else {
+        let Ok(created) =
+            System::new_with_specifics(RefreshKind::nothing().with_processes(refresh))
+        else {
+            return MemoryUsage {
+                bytes: 0,
+                processes: Vec::new(),
+            };
+        };
+        guard.insert(created)
+    };
     sys.refresh_processes_specifics(ProcessesToUpdate::All, true, refresh);
 
     let snapshots: Vec<ProcessMemorySnapshot> = sys
@@ -7848,9 +7858,14 @@ fn sessions_using_worktree_path(state: &AppState, worktree_path: &Path) -> Vec<S
         .iter()
         .filter_map(|session| session_root_pid(state, &session.id).map(|pid| (session.id, pid)))
         .collect();
-    let mut sys = System::new_with_specifics(
+    let Ok(mut sys) = System::new_with_specifics(
         RefreshKind::nothing().with_processes(ProcessRefreshKind::nothing()),
-    );
+    ) else {
+        return sessions
+            .into_iter()
+            .filter(|session| worktree::same_path(&session.worktree_path, worktree_path))
+            .collect();
+    };
     if !root_pids.is_empty() {
         sys.refresh_processes_specifics(
             ProcessesToUpdate::All,
@@ -10090,9 +10105,11 @@ fn pty_cwd_inner(state: AppState, session_id: String) -> AppResult<Option<String
         return Ok(None);
     };
 
-    let mut sys = System::new_with_specifics(
+    let Ok(mut sys) = System::new_with_specifics(
         RefreshKind::nothing().with_processes(ProcessRefreshKind::nothing()),
-    );
+    ) else {
+        return Ok(None);
+    };
     sys.refresh_processes_specifics(
         ProcessesToUpdate::All,
         true,
@@ -10135,9 +10152,11 @@ pub async fn pty_repo_root(
         return Ok(None);
     };
     tauri::async_runtime::spawn_blocking(move || {
-        let mut sys = System::new_with_specifics(
+        let Ok(mut sys) = System::new_with_specifics(
             RefreshKind::nothing().with_processes(ProcessRefreshKind::nothing()),
-        );
+        ) else {
+            return Ok(None);
+        };
         sys.refresh_processes_specifics(
             ProcessesToUpdate::All,
             true,
@@ -10248,9 +10267,11 @@ fn pty_in_worktree_all_inner(state: AppState) -> HashMap<String, bool> {
         return HashMap::new();
     }
 
-    let mut sys = System::new_with_specifics(
+    let Ok(mut sys) = System::new_with_specifics(
         RefreshKind::nothing().with_processes(ProcessRefreshKind::nothing()),
-    );
+    ) else {
+        return HashMap::new();
+    };
     sys.refresh_processes_specifics(
         ProcessesToUpdate::All,
         true,
@@ -10753,7 +10774,10 @@ fn detect_session_statuses_blocking(
         .with_cwd(UpdateKind::Always)
         .with_exe(UpdateKind::Always)
         .with_cmd(UpdateKind::Always);
-    let mut sys = System::new_with_specifics(RefreshKind::nothing().with_processes(refresh));
+    let Ok(mut sys) = System::new_with_specifics(RefreshKind::nothing().with_processes(refresh))
+    else {
+        return Err(AppError::Other("process table unavailable".to_string()));
+    };
     sys.refresh_processes_specifics(ProcessesToUpdate::All, true, refresh);
     let children = build_children_map(&sys);
     let daemon_session_pids = std::sync::OnceLock::<HashMap<Uuid, u32>>::new();
@@ -13191,7 +13215,10 @@ fn agent_is_running_in_session(state: &AppState, session_id: &Uuid, basename: &s
     let refresh = ProcessRefreshKind::nothing()
         .with_exe(UpdateKind::Always)
         .with_cmd(UpdateKind::Always);
-    let mut sys = System::new_with_specifics(RefreshKind::nothing().with_processes(refresh));
+    let Ok(mut sys) = System::new_with_specifics(RefreshKind::nothing().with_processes(refresh))
+    else {
+        return false;
+    };
     sys.refresh_processes_specifics(ProcessesToUpdate::All, true, refresh);
     let mut frontier: Vec<Pid> = vec![Pid::from_u32(root)];
     let mut visited: std::collections::HashSet<Pid> = std::collections::HashSet::new();
